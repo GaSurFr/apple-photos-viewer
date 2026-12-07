@@ -1,0 +1,155 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:App.ViewModels"
+        xmlns:loc="using:App.Localization"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
+        x:Class="App.Views.PhotoDetailWindow"
+        x:DataType="vm:PhotoDetailViewModel"
+        Background="Black"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterScreen"
+        WindowState="FullScreen"
+        Width="1280" Height="800">
+
+    <Window.Styles>
+        <Style Selector="Border.padBadge">
+            <Setter Property="Background" Value="#3A3A3A" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="7,2" />
+            <Setter Property="MinWidth" Value="20" />
+        </Style>
+        <Style Selector="Border.padBadge TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.padBadge.a">
+            <Setter Property="Background" Value="#107C10" />
+        </Style>
+        <Style Selector="Border.padBadge.b">
+            <Setter Property="Background" Value="#E74C3C" />
+        </Style>
+        <Style Selector="Border.padBadge.y">
+            <Setter Property="Background" Value="#C9A227" />
+        </Style>
+    </Window.Styles>
+
+    <Grid>
+        <!-- Real user report: the two-layer crossfade tried here (real-dissolve, no flash) read worse
+             on actual hardware than this simpler fade — reverted back to it at the user's request. -->
+        <Image Name="PhotoImage" Source="{Binding CurrentImage}" Stretch="Uniform" IsVisible="{Binding !CurrentIsVideo}">
+            <Image.Transitions>
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.35" Easing="CubicEaseOut" />
+                </Transitions>
+            </Image.Transitions>
+        </Image>
+
+        <!--
+          Embedded player attempt (NativeWebView, 3rd try — see PhotoDetailViewModel.OpenVideoInSystemPlayer's
+          doc comment for the history): deliberately NOT declared here. NativeWebView is a real native
+          control-host surface (WebView2/WKWebView/WebKitGTK depending on OS) — same category as the
+          since-removed LibVLCSharp VideoView, so it must never be constructed under
+          App.IsHeadlessForTesting, and a XAML-declared control is always constructed by
+          InitializeComponent() regardless of any later check. PhotoDetailWindow's constructor builds it
+          in code instead, only when that flag is false, and inserts it into this Grid at the same
+          position a declared element would occupy (right after PhotoImage) — guarded by a short timeout
+          in PhotoDetailWindow's code-behind (TryOpenEmbeddedVideoAsync), only ever shown once navigation
+          to the generated HTML page has actually succeeded for the current asset; the fallback StackPanel
+          below covers every other case (timeout, failed navigation, exception, or simply running headless)
+          without ever blocking this window.
+        -->
+
+        <StackPanel IsVisible="{Binding ShowVideoFallback}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
+            <TextBlock Text="▶" FontSize="64" Foreground="White" HorizontalAlignment="Center" />
+            <TextBlock Text="{x:Static loc:Strings.VideoPlaybackUnavailable}"
+                       Foreground="#CCCCCC" FontSize="16" HorizontalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Shown once the embedded player has loaded a video but playback hasn't started yet — see
+             PhotoDetailViewModel.ShowVideoPlayPrompt/PhotoDetailWindow.OnConfirmPressed. -->
+        <StackPanel IsVisible="{Binding ShowVideoPlayPrompt}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Spacing="16" Background="#88000000">
+            <Border Classes="padBadge a" HorizontalAlignment="Center" Width="48" Height="48" CornerRadius="24">
+                <TextBlock Text="A" FontSize="20" />
+            </Border>
+            <TextBlock Text="{x:Static loc:Strings.GamepadHintPlayVideo}"
+                       Foreground="White" FontSize="16" HorizontalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Always reachable while a video is current, whether the embedded player is showing or not. -->
+        <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="24" Padding="16,10"
+                Background="#AA000000" CornerRadius="8" IsVisible="{Binding CurrentIsVideo}">
+            <Button Name="OpenInSystemPlayerButton" Content="{x:Static loc:Strings.OpenInSystemPlayer}"
+                    Click="OnOpenInSystemPlayerClick" />
+        </Border>
+
+        <TextBlock Text="{x:Static loc:Strings.ImageFailedToLoad}"
+                   IsVisible="{Binding CurrentImageFailedToLoad}"
+                   Foreground="#CCCCCC" FontSize="16"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+        <Border IsVisible="{Binding IsLowResolutionFallback}"
+                VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,16,0,0" Padding="12,6"
+                Background="#CC000000" CornerRadius="6">
+            <TextBlock Text="{Binding LowResolutionFallbackLabel}" Foreground="#FFD54A" FontSize="12" />
+        </Border>
+
+        <Border VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="24" Padding="16,10"
+                Background="#AA000000" CornerRadius="8">
+            <StackPanel Spacing="3">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding DateLabel}" Foreground="White" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="★" Foreground="#FFD54A" FontSize="14" IsVisible="{Binding IsCurrentFavorite}" />
+                </StackPanel>
+                <!-- Everything below the date is opt-in — per the user's explicit request, the detail
+                     view shows only the date unless "Voir toutes les métadonnées" is turned on in the
+                     settings panel (see MainViewModel.ShowAllMetadata, read once by
+                     PhotoDetailViewModel's constructor). -->
+                <StackPanel Spacing="3" IsVisible="{Binding ShowAllMetadata}">
+                    <TextBlock Text="{Binding FileNameLabel}" Foreground="#CCCCCC" FontSize="12" />
+                    <TextBlock Text="{Binding DimensionsLabel}" Foreground="#CCCCCC" FontSize="12" />
+                    <TextBlock Text="{Binding CameraLabel}" Foreground="#CCCCCC" FontSize="12" />
+                    <TextBlock Text="{Binding LocationLabel}" Foreground="#CCCCCC" FontSize="12" />
+                    <TextBlock Text="{Binding PositionLabel}" Foreground="#888888" FontSize="11" Margin="0,4,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border VerticalAlignment="Top" HorizontalAlignment="Right" Margin="24" Padding="12,8"
+                Background="#AA000000" CornerRadius="8" IsVisible="{Binding IsGamepadHintsVisible}">
+            <StackPanel Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Border Classes="padBadge"><TextBlock Text="LT/RT" /></Border>
+                    <TextBlock Text="{x:Static loc:Strings.GamepadHintNavigatePhotos}" Foreground="#CCCCCC" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Grid Width="32" Height="32">
+                        <Ellipse Width="30" Height="30" StrokeThickness="2" Stroke="#555555" />
+                        <Path Data="{Binding SlideshowHoldProgress, Converter={x:Static vm:PhotoDetailConverters.SlideshowHoldArc}}"
+                              Stroke="#FFD54A" StrokeThickness="3" StrokeLineCap="Round" />
+                        <Border Classes="padBadge a" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="A" />
+                        </Border>
+                    </Grid>
+                    <TextBlock Text="{x:Static loc:Strings.GamepadHintHoldForSlideshow}" Foreground="#CCCCCC" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ShowVideoPlayPrompt}">
+                    <Border Classes="padBadge a"><TextBlock Text="A" /></Border>
+                    <TextBlock Text="{x:Static loc:Strings.GamepadHintPlayVideo}" Foreground="#CCCCCC" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding CurrentIsVideo}">
+                    <Border Classes="padBadge y"><TextBlock Text="Y" /></Border>
+                    <TextBlock Text="{x:Static loc:Strings.GamepadHintOpenVideoPlayer}" Foreground="#CCCCCC" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Border Classes="padBadge b"><TextBlock Text="B" /></Border>
+                    <TextBlock Text="{x:Static loc:Strings.GamepadHintClose}" Foreground="#CCCCCC" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

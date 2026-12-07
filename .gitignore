@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+
+# Bibliothèque de test générée localement (voir tools/FakeLibraryGenerator)
+.devdata/
+
+# Sortie de tools/publish-windows.sh
+publish/

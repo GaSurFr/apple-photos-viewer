@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/App/App.csproj" />
+    <Project Path="src/PhotosEngine/PhotosEngine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PhotosEngine.Tests/PhotosEngine.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/FakeLibraryGenerator/FakeLibraryGenerator.csproj" />
+    <Project Path="tools/HeadlessPreview/HeadlessPreview.csproj" />
+  </Folder>
+</Solution>
