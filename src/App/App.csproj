@@ -1,0 +1,56 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="Models\" />
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
+      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!--
+      Real user report, on a real Windows build: HEIC files failed with "Could not decode HEIC: Dll was
+      not found" — confirmed by reproducing it here (a non-single-file self-contained win-x64 publish
+      of this exact project): libheif.dll (and Sdcb.LibRaw.runtime.win64's own
+      raw_r.dll/jpeg8.dll/lcms2.dll) were simply absent from the publish output, while other packages'
+      native assets (e_sqlite3.dll, libSkiaSharp.dll...) were present. Root cause, found by bisecting:
+      these two PackageReferences used to carry an explicit
+      `<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>`
+      + `<PrivateAssets>all</PrivateAssets>` (meant to keep them out of anything that might reference
+      this project, which nothing does — App is the final EXE) — removing that restriction alone made
+      both DLL sets reappear in the same publish output, verified again right after. Left plain
+      (defaults) deliberately, rather than guessing at whichever asset type this list was missing.
+    -->
+    <PackageReference Include="LibHeif.Native.Runtime" Version="1.20.2" />
+    <PackageReference Include="Sdcb.LibRaw.runtime.win64" Version="0.21.1" />
+    <!--
+      Embedded video playback, 3rd attempt (guarded — see PhotoDetailWindow.TryOpenEmbeddedVideoAsync
+      and PhotoDetailViewModel.OpenVideoInSystemPlayer's doc comment for the full history). Official
+      AvaloniaUI-maintained package (MIT, github.com/AvaloniaUI/Avalonia.Controls.WebView): NativeWebView
+      wraps WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux — a real native control-host
+      surface, same category as the since-removed LibVLCSharp VideoView, so the same guard applies (see
+      App.IsHeadlessForTesting). Replaces FFMediaElement.Avalonia, which the user confirmed on real
+      Windows hardware never actually opens their (HEVC/.mov) videos — always falls back — so keeping
+      both would only add complexity with no working path; this is the next attempt, not an addition.
+    -->
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PhotosEngine\PhotosEngine.csproj" />
+  </ItemGroup>
+</Project>
