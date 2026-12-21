@@ -149,7 +149,12 @@ public partial class PhotoDetailViewModel : ViewModelBase
         LoadCurrentImage();
     }
 
-    private void StopSlideshowIfRunning()
+    /// <summary>
+    /// Public so PhotoDetailWindow.OnConfirmPressed can call it directly when a video starts playing —
+    /// real user request: starting a video during a running slideshow should reliably stop it, not
+    /// depend on whatever the gamepad's A-hold gesture happens to do at that moment.
+    /// </summary>
+    public void StopSlideshowIfRunning()
     {
         if (Slideshow.IsRunning)
         {
@@ -217,6 +222,8 @@ public partial class PhotoDetailViewModel : ViewModelBase
         {
             return;
         }
+
+        StopSlideshowIfRunning();
 
         try
         {

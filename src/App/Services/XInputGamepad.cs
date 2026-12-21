@@ -219,6 +219,19 @@ public sealed class XInputGamepad
     /// </summary>
     public event Action<double>? SlideshowHoldProgressChanged;
 
+    /// <summary>
+    /// When true, A's long-press slideshow toggle (see <see cref="HandleSlideshowHoldButton"/>) is
+    /// disabled entirely — real bug report: starting a video during a running slideshow (a plain A
+    /// press) could also stop the slideshow, because A's long-press gesture keeps counting for as long
+    /// as the button stays down, regardless of what the short press already did (confirming/playing the
+    /// video). PhotoDetailWindow sets this while the current asset is a video, since A already has a
+    /// different, more frequent meaning there ("play this video") — D-pad up/down
+    /// (<see cref="ToggleSlideshowRequested"/>'s other firing site) still starts/stops the slideshow
+    /// deliberately in that case. Unverified against a real controller, like the rest of this class —
+    /// reasoned from the code rather than reproduced on real hardware.
+    /// </summary>
+    public bool DisableSlideshowHold { get; set; }
+
     /// <summary>Call periodically (e.g. every 100ms) from a UI timer while the viewer is open.</summary>
     public void Poll()
     {
@@ -353,6 +366,17 @@ public sealed class XInputGamepad
 
     private void HandleSlideshowHoldButton(ushort current)
     {
+        if (DisableSlideshowHold)
+        {
+            if (_slideshowHoldTicks != -1)
+            {
+                _slideshowHoldTicks = -1;
+                SlideshowHoldProgressChanged?.Invoke(0);
+            }
+
+            return;
+        }
+
         var isDown = (current & ButtonA) != 0;
         if (!isDown)
         {

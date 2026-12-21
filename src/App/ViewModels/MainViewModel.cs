@@ -261,6 +261,18 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public int GridColumnsEstimate { get; set; } = 1;
 
+    /// <summary>
+    /// Read-only view of the current grid focus index — exposed so MainWindow can re-scroll the
+    /// viewport to the focused item after the column count changes (gamepad LT/RT — see
+    /// MainWindow.UpdateGridColumnsEstimate's PropertyChanged handler). Real bug report: changing the
+    /// thumbnail density reflows the WrapPanel to the new cell size, but nothing re-synced the scroll
+    /// offset to match, so the focus ring could end up misaligned with or scrolled off from the item it
+    /// was actually on. Changing the column count doesn't itself raise <see cref="GridFocusChanged"/>
+    /// (only <see cref="SetGridFocusedIndex"/> does, and the index value doesn't change here) — this
+    /// lets the caller re-fire that scroll without needing a new event just for it.
+    /// </summary>
+    public int GridFocusedIndex => _gridFocusedIndex;
+
     private int _gridFocusedIndex;
     private int _navigationFocusedIndex;
 

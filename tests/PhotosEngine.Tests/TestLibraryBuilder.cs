@@ -15,7 +15,8 @@ public static class TestLibraryBuilder
         string Uuid, string FileName, string Directory, DateTimeOffset DateCreated,
         bool Favorite = false, bool Hidden = false, bool Trashed = false,
         PhotoKind Kind = PhotoKind.Photo, bool WriteThumbnail = true,
-        string? CameraModel = null, (double Latitude, double Longitude)? Location = null, int Orientation = 1);
+        string? CameraModel = null, (double Latitude, double Longitude)? Location = null, int Orientation = 1,
+        double? DurationSeconds = null);
 
     public sealed record AlbumSpec(
         string Uuid, string Title, IReadOnlyList<string> MemberUuids,
@@ -71,7 +72,8 @@ public static class TestLibraryBuilder
                 CREATE TABLE {profile.AssetTable} (
                     Z_PK INTEGER PRIMARY KEY, ZUUID TEXT, ZFILENAME TEXT, ZDIRECTORY TEXT,
                     ZDATECREATED REAL, ZFAVORITE INTEGER, ZHIDDEN INTEGER, ZTRASHEDSTATE INTEGER,
-                    ZKIND INTEGER, ZWIDTH INTEGER, ZHEIGHT INTEGER, ZLATITUDE REAL, ZLONGITUDE REAL, ZORIENTATION INTEGER
+                    ZKIND INTEGER, ZWIDTH INTEGER, ZHEIGHT INTEGER, ZLATITUDE REAL, ZLONGITUDE REAL, ZORIENTATION INTEGER,
+                    ZDURATION REAL
                 );
                 CREATE TABLE ZADDITIONALASSETATTRIBUTES (
                     Z_PK INTEGER PRIMARY KEY, ZASSET INTEGER, ZCAMERACAPTUREDEVICE TEXT
@@ -105,9 +107,9 @@ public static class TestLibraryBuilder
             {
                 command.CommandText = $"""
                     INSERT INTO {profile.AssetTable}
-                        (ZUUID, ZFILENAME, ZDIRECTORY, ZDATECREATED, ZFAVORITE, ZHIDDEN, ZTRASHEDSTATE, ZKIND, ZWIDTH, ZHEIGHT, ZLATITUDE, ZLONGITUDE, ZORIENTATION)
+                        (ZUUID, ZFILENAME, ZDIRECTORY, ZDATECREATED, ZFAVORITE, ZHIDDEN, ZTRASHEDSTATE, ZKIND, ZWIDTH, ZHEIGHT, ZLATITUDE, ZLONGITUDE, ZORIENTATION, ZDURATION)
                     VALUES
-                        (@uuid, @fileName, @directory, @dateCreated, @favorite, @hidden, @trashed, @kind, 800, 600, @latitude, @longitude, @orientation)
+                        (@uuid, @fileName, @directory, @dateCreated, @favorite, @hidden, @trashed, @kind, 800, 600, @latitude, @longitude, @orientation, @duration)
                     """;
                 command.Parameters.AddWithValue("@uuid", asset.Uuid);
                 command.Parameters.AddWithValue("@fileName", asset.FileName);
@@ -120,6 +122,7 @@ public static class TestLibraryBuilder
                 command.Parameters.AddWithValue("@latitude", asset.Location?.Latitude ?? -180.0);
                 command.Parameters.AddWithValue("@longitude", asset.Location?.Longitude ?? -180.0);
                 command.Parameters.AddWithValue("@orientation", asset.Orientation);
+                command.Parameters.AddWithValue("@duration", (object?)asset.DurationSeconds ?? DBNull.Value);
                 command.ExecuteNonQuery();
             }
 

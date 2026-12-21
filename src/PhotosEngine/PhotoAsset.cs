@@ -36,6 +36,9 @@ public sealed class PhotoAsset
     /// </summary>
     public int Orientation { get; init; } = 1;
 
+    /// <summary>Video length, or null for a photo (or a video whose ZDURATION is absent/zero — see PhotoLibraryReader.ReadAssets).</summary>
+    public TimeSpan? Duration { get; init; }
+
     public bool OriginalExists => File.Exists(OriginalPath);
     public bool ThumbnailExists => ThumbnailPath is not null && File.Exists(ThumbnailPath);
 }

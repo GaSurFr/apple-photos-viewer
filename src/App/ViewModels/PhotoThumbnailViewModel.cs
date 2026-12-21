@@ -32,6 +32,11 @@ public partial class PhotoThumbnailViewModel : ObservableObject, IGamepadFocusab
     public bool IsFavorite { get; }
     public bool IsVideo { get; }
 
+    /// <summary>"m:ss" (or "h:mm:ss" past an hour) badge for a video thumbnail, null when there's nothing
+    /// to show (a photo, or a video whose duration couldn't be read — see PhotoAsset.Duration) — real
+    /// user request, so a video's length is visible without opening it.</summary>
+    public string? DurationLabel { get; }
+
     [ObservableProperty]
     public partial Bitmap? Thumbnail { get; set; }
 
@@ -51,6 +56,9 @@ public partial class PhotoThumbnailViewModel : ObservableObject, IGamepadFocusab
         DateCreated = asset.DateCreated;
         IsFavorite = asset.IsFavorite;
         IsVideo = asset.Kind == PhotoKind.Video;
+        DurationLabel = asset.Duration is { } duration
+            ? duration.TotalHours >= 1 ? duration.ToString(@"h\:mm\:ss") : duration.ToString(@"m\:ss")
+            : null;
     }
 
     public static PhotoThumbnailViewModel FromAsset(PhotoAsset asset)

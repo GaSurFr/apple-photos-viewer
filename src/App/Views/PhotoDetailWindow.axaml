@@ -40,7 +40,8 @@
     <Grid>
         <!-- Real user report: the two-layer crossfade tried here (real-dissolve, no flash) read worse
              on actual hardware than this simpler fade — reverted back to it at the user's request. -->
-        <Image Name="PhotoImage" Source="{Binding CurrentImage}" Stretch="Uniform" IsVisible="{Binding !CurrentIsVideo}">
+        <Image Name="PhotoImage" Source="{Binding CurrentImage}" Stretch="Uniform" IsVisible="{Binding !CurrentIsVideo}"
+               RenderTransformOrigin="0.5,0.5">
             <Image.Transitions>
                 <Transitions>
                     <DoubleTransition Property="Opacity" Duration="0:0:0.35" Easing="CubicEaseOut" />

@@ -93,6 +93,8 @@ public sealed class PhotoLibraryReader : IDisposable
     public IReadOnlyList<PhotoAsset> ListAssets(string? albumUuid = null)
     {
         var assetTable = SchemaProfile.AssetTable;
+        var hasDuration = AssetTableHasDurationColumn(assetTable);
+        var metadataColumns = string.Format(MetadataColumns, assetTable) + (hasDuration ? $", {assetTable}.ZDURATION" : "");
         using var command = _connection.CreateCommand();
 
         if (albumUuid is null)
@@ -100,7 +102,7 @@ public sealed class PhotoLibraryReader : IDisposable
             command.CommandText = $"""
                 SELECT {assetTable}.ZUUID, {assetTable}.ZFILENAME, {assetTable}.ZDIRECTORY, {assetTable}.ZDATECREATED,
                        {assetTable}.ZFAVORITE, {assetTable}.ZHIDDEN, {assetTable}.ZTRASHEDSTATE, {assetTable}.ZKIND,
-                       {assetTable}.ZWIDTH, {assetTable}.ZHEIGHT, {string.Format(MetadataColumns, assetTable)}
+                       {assetTable}.ZWIDTH, {assetTable}.ZHEIGHT, {metadataColumns}
                 FROM {assetTable}
                 {string.Format(MetadataJoin, assetTable)}
                 WHERE {assetTable}.ZTRASHEDSTATE = 0 AND {assetTable}.ZHIDDEN = 0
@@ -115,7 +117,7 @@ public sealed class PhotoLibraryReader : IDisposable
             command.CommandText = $"""
                 SELECT {assetTable}.ZUUID, {assetTable}.ZFILENAME, {assetTable}.ZDIRECTORY, {assetTable}.ZDATECREATED,
                        {assetTable}.ZFAVORITE, {assetTable}.ZHIDDEN, {assetTable}.ZTRASHEDSTATE, {assetTable}.ZKIND,
-                       {assetTable}.ZWIDTH, {assetTable}.ZHEIGHT, {string.Format(MetadataColumns, assetTable)}
+                       {assetTable}.ZWIDTH, {assetTable}.ZHEIGHT, {metadataColumns}
                 FROM {assetTable}
                 JOIN {joinTable} ON {joinTable}.{assetCol} = {assetTable}.Z_PK
                 JOIN ZGENERICALBUM ON ZGENERICALBUM.Z_PK = {joinTable}.{albumCol}
@@ -126,11 +128,34 @@ public sealed class PhotoLibraryReader : IDisposable
             command.Parameters.AddWithValue("@albumUuid", albumUuid);
         }
 
-        return ReadAssets(command);
+        return ReadAssets(command, hasDuration);
+    }
+
+    /// <summary>
+    /// Whether this library's asset table has a ZDURATION column (video length, in seconds) — checked
+    /// defensively (PRAGMA table_info, not assumed), same reasoning and same caveat as
+    /// <see cref="AlbumsHaveKeyAssetColumn"/>: reasoned from the public schema reference only, not
+    /// confirmed against a real library in this sandbox. An absent column simply means
+    /// <see cref="PhotoAsset.Duration"/> stays null for every video, same as if this feature didn't exist.
+    /// </summary>
+    private bool AssetTableHasDurationColumn(string assetTable)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = $"PRAGMA table_info({assetTable})";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(1), "ZDURATION", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Reads the asset columns selected by <see cref="MetadataColumns"/> (+ the core asset columns every caller above selects, in the same order) from an already-executed-ready command.</summary>
-    private List<PhotoAsset> ReadAssets(SqliteCommand command)
+    private List<PhotoAsset> ReadAssets(SqliteCommand command, bool hasDuration = false)
     {
         var assets = new List<PhotoAsset>();
         using var reader = command.ExecuteReader();
@@ -150,6 +175,7 @@ public sealed class PhotoLibraryReader : IDisposable
             var longitude = reader.IsDBNull(11) ? (double?)null : reader.GetDouble(11);
             var orientation = reader.IsDBNull(12) ? 1 : reader.GetInt32(12);
             var cameraModel = reader.IsDBNull(13) ? null : reader.GetString(13);
+            var durationSeconds = hasDuration && !reader.IsDBNull(14) ? reader.GetDouble(14) : (double?)null;
 
             // Verified in osxphotos: both columns are exactly -180.0 when a photo has no location.
             var location = latitude is { } lat && longitude is { } lon && !(lat == -180.0 && lon == -180.0)
@@ -172,6 +198,7 @@ public sealed class PhotoLibraryReader : IDisposable
                 CameraModel = cameraModel,
                 Location = location,
                 Orientation = orientation is >= 1 and <= 8 ? orientation : 1,
+                Duration = kind == PhotoKind.Video && durationSeconds is > 0 ? TimeSpan.FromSeconds(durationSeconds.Value) : null,
             });
         }
 

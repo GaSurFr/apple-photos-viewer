@@ -225,4 +225,25 @@ public class PhotoLibraryReaderTests : IDisposable
         Assert.Equal(1, assets.Single(a => a.FileName == "IMG_0002.jpg").Orientation);
     }
 
+    [Fact]
+    public void ListAssets_ReadsDuration_ForVideosOnly()
+    {
+        TestLibraryBuilder.Build(LibraryPath,
+        [
+            new AssetSpec("11111111-0000-0000-0000-000000000001", "IMG_0001.mov", "2023/06", DateTimeOffset.UtcNow,
+                Kind: PhotoKind.Video, DurationSeconds: 95.4),
+            new AssetSpec("22222222-0000-0000-0000-000000000002", "IMG_0002.jpg", "2023/06", DateTimeOffset.UtcNow,
+                Kind: PhotoKind.Photo, DurationSeconds: 95.4), // a photo never has a real duration — ReadAssets ignores it regardless
+            new AssetSpec("33333333-0000-0000-0000-000000000003", "IMG_0003.mov", "2023/06", DateTimeOffset.UtcNow,
+                Kind: PhotoKind.Video),
+        ]);
+
+        using var reader = PhotoLibraryReader.Open(LibraryPath);
+        var assets = reader.ListAssets();
+
+        Assert.Equal(TimeSpan.FromSeconds(95.4), assets.Single(a => a.FileName == "IMG_0001.mov").Duration);
+        Assert.Null(assets.Single(a => a.FileName == "IMG_0002.jpg").Duration);
+        Assert.Null(assets.Single(a => a.FileName == "IMG_0003.mov").Duration);
+    }
+
 }

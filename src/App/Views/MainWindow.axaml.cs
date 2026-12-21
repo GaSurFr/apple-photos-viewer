@@ -239,6 +239,19 @@ public partial class MainWindow : Window
                     if (e.PropertyName == nameof(MainViewModel.ThumbnailSize))
                     {
                         UpdateGridColumnsEstimate();
+
+                        // Real bug report: changing the thumbnail density (gamepad LT/RT) reflowed the
+                        // WrapPanel to the new cell size without re-syncing the scroll offset, so the
+                        // focused item's cell could end up misaligned with, or scrolled off from, where
+                        // the focus ring actually was. Posted at Loaded priority so the WrapPanel has
+                        // already re-measured/re-arranged at the new ThumbnailSize before BringIntoView
+                        // computes against it — same ordering concern as the fade-in elsewhere in this
+                        // codebase (see PhotoDetailWindow.OnViewModelPropertyChanged's remarks).
+                        if (viewModel.IsGridFocusActive && viewModel.GridFocusedIndex >= 0)
+                        {
+                            var index = viewModel.GridFocusedIndex;
+                            Dispatcher.UIThread.Post(() => ScrollFocusedItemIntoView(viewModel, index), DispatcherPriority.Loaded);
+                        }
                     }
                     else if (e.PropertyName == nameof(MainViewModel.SelectedViewMode))
                     {

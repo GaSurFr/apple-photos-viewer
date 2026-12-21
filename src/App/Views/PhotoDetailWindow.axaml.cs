@@ -27,6 +27,17 @@ public partial class PhotoDetailWindow : Window
     /// </summary>
     private static readonly TimeSpan VideoOpenTimeout = TimeSpan.FromSeconds(5);
 
+    // Right-stick photo zoom (real user request) — Y axis only, no pan yet: zooming in just magnifies
+    // around the image's own center (RenderTransformOrigin="0.5,0.5" in the .axaml). Speed is per poll
+    // tick (~100ms, same as the rest of this window's gamepad handling), scaled by the stick's own
+    // deadzone-applied magnitude (see XInputGamepad.RightStickChanged) rather than a fixed step, so a
+    // fuller push zooms faster. Unverified against a real controller, like the rest of this app's
+    // gamepad support.
+    private const double MinPhotoZoom = 1.0;
+    private const double MaxPhotoZoom = 4.0;
+    private const double PhotoZoomSpeedPerTick = 0.05;
+    private double _photoZoom = 1.0;
+
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
 
     /// <summary>Real user request — same mechanism as MainWindow's own copy: hides the on-screen gamepad hints again 3s after the last gamepad action, instead of them staying up indefinitely.</summary>
@@ -129,6 +140,7 @@ public partial class PhotoDetailWindow : Window
         _gamepad.OpenInSystemPlayerRequested += () => OnGamepadAction(vm => vm.OpenVideoInSystemPlayer());
         _gamepad.ConfirmRequested += OnConfirmPressed;
         _gamepad.SlideshowHoldProgressChanged += OnSlideshowHoldProgressChanged;
+        _gamepad.RightStickChanged += OnRightStickChanged;
 
         _timer.Tick += OnTimerTick;
         Opened += (_, _) => _timer.Start();
@@ -246,6 +258,30 @@ public partial class PhotoDetailWindow : Window
     }
 
     /// <summary>
+    /// Real user request: zoom into the current photo with the gamepad's right stick (otherwise unused
+    /// in this window — MainWindow's own copy of this event instead pans the "Lieux" map, a different
+    /// context, so no conflict). Only the Y axis drives zoom (push up to zoom in, down to zoom out); no
+    /// pan yet, so zooming only ever magnifies around the image's own center. No-op on a video (nothing
+    /// to zoom into) and while the stick merely rests in its own deadzone (dy == 0) — same reasoning as
+    /// MainWindow.PanLocationsMap for not spamming the gamepad-hints timer on every idle poll tick.
+    /// </summary>
+    private void OnRightStickChanged(double dx, double dy)
+    {
+        if (DataContext is not PhotoDetailViewModel viewModel || viewModel.CurrentIsVideo || dy == 0)
+        {
+            return;
+        }
+
+        viewModel.IsGamepadHintsVisible = true;
+        _gamepadHintsHideTimer.Stop();
+        _gamepadHintsHideTimer.Start();
+        SetGamepadCursorHidden(true);
+
+        _photoZoom = Math.Clamp(_photoZoom + (dy * PhotoZoomSpeedPerTick), MinPhotoZoom, MaxPhotoZoom);
+        _photoImage.RenderTransform = new ScaleTransform(_photoZoom, _photoZoom);
+    }
+
+    /// <summary>
     /// Gamepad A, short press: starts the current video's embedded playback (unmuted) — see
     /// VideoHtmlTemplate's remarks on why this replaced autoplay. A long press of the same button still
     /// starts the slideshow (handled separately by <see cref="OnSlideshowHoldProgressChanged"/>/
@@ -266,6 +302,9 @@ public partial class PhotoDetailWindow : Window
 
         if (viewModel.CurrentIsVideo && viewModel.IsEmbeddedVideoActive && _videoPlayer is not null)
         {
+            // Real user request: starting a video should reliably stop a running slideshow (watching a
+            // video while it auto-advances to the next photo underneath doesn't make sense).
+            viewModel.StopSlideshowIfRunning();
             viewModel.IsVideoPlaybackStarted = true;
             _ = PlayEmbeddedVideoAsync(_videoPlayer);
         }
@@ -337,6 +376,15 @@ public partial class PhotoDetailWindow : Window
     /// </summary>
     private void OnCurrentAssetChanged(PhotoDetailViewModel viewModel)
     {
+        // See XInputGamepad.DisableSlideshowHold's remarks — A's long-press slideshow toggle must not
+        // fire while A's short press instead means "play this video".
+        _gamepad.DisableSlideshowHold = viewModel.CurrentIsVideo;
+
+        // Every navigation starts the photo zoom back at 1x — zooming in on one photo then moving to
+        // the next shouldn't carry the zoom level over.
+        _photoZoom = MinPhotoZoom;
+        _photoImage.RenderTransform = null;
+
         _videoOpenCts?.Cancel();
         _videoOpenCts?.Dispose();
         _videoOpenCts = null;

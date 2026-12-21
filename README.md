@@ -46,7 +46,7 @@ Keyboard and mouse remain fully usable as an alternative at any time.
 
 ## Installing / running
 
-1. Download the latest release's `.zip` from the [Releases page](https://github.com/GaSurFr/apple-photos-viewer/releases) and extract it, or build it yourself (see [Building from source](#building-from-source)).
+1. Download the latest release's `.zip` from the [Releases page](https://github.com/GaSurFr/apple-photos-viewer/releases) and extract it.
 2. Copy your `.photoslibrary` folder somewhere Windows can read it (e.g. an exFAT external drive).
 3. Run the app with the library's path as an argument:
 
@@ -59,49 +59,6 @@ Keyboard and mouse remain fully usable as an alternative at any time.
 ## Setting up the map
 
 The "Places" tab needs a free [MapTiler](https://cloud.maptiler.com/account/keys/) API key, entered in the app's own Settings (gear icon, bottom-left) rather than built into the app — a key compiled into a published binary could be extracted by anyone and abused against your free-tier quota. Without a key, the map's tiles simply fail to load — nothing else is affected.
-
-## Building from source
-
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) (development has been done on macOS, cross-compiling for Windows).
-
-```bash
-git clone <this repo>
-cd apple-photos-viewer
-dotnet build ApplePhotosViewer.slnx     # builds everything
-dotnet test tests/PhotosEngine.Tests/PhotosEngine.Tests.csproj
-dotnet run --project src/App            # runs locally (for dev/testing)
-```
-
-To produce a self-contained Windows x64 build:
-
-```bash
-./tools/publish-windows.sh              # writes publish/win-x64/App.exe
-```
-
-## Project structure
-
-```
-src/
-  PhotosEngine/   Library-reading engine: SQLite access, schema-version detection,
-                  path resolution, HEIC decoding. No UI dependency.
-  App/            Avalonia UI (grid, navigation, fullscreen viewer, slideshow, map,
-                  gamepad input, update check).
-tools/
-  FakeLibraryGenerator/  Generates a synthetic .photoslibrary for development/testing
-                         (no access to a real library is needed to work on this project).
-  HeadlessPreview/       Renders the UI off-screen and saves a PNG — used to visually
-                         verify the UI in environments without a usable real display.
-  publish-windows.sh     Produces the self-contained Windows build.
-tests/
-  PhotosEngine.Tests/    Unit tests for the engine and the UI's non-visual logic.
-```
-
-## Why these dependencies
-
-- **Avalonia** — cross-platform .NET UI framework, lets development happen on macOS while targeting Windows.
-- **Microsoft.Data.Sqlite** — read-only access to the Photos database.
-- **LibHeifSharp** + **LibHeif.Native.Runtime** — HEIC/HEIF decoding (libheif, LGPL-3.0; dynamically linked, shipped as a separate `.dll` so it can be replaced, per the license's terms).
-- **plist-cil** (MIT) — reads the binary plist embedded in the Photos database that identifies its schema version.
 
 ## Background and prior art
 
